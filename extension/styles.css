@@ -243,8 +243,8 @@
 
 .tcf-visible-feedback {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  bottom: 8px;
+  left: 8px;
   z-index: 100;
 }
 
@@ -309,9 +309,9 @@ article[data-testid="tweet"]:hover .tcf-feedback-toggle {
 
 .tcf-feedback-popover {
   position: absolute;
-  top: 100%;
-  right: 0;
-  margin-top: 4px;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 4px;
   background: white;
   border: 1px solid rgb(207, 217, 222);
   border-radius: 12px;

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "feedbacks": [
+    {
+      "id": "7298a4e6-b0a6-4257-aeeb-e8f7f80aa033",
+      "tweet_id": "2011170816004706721",
+      "tweet_text": "Anthrorpic wtf.",
+      "tweet_images": [],
+      "original_decision": "HIDE",
+      "original_reason": "Appears to be a complaint or expression of frustration/outrage at a company",
+      "original_confidence": 0.65,
+      "corrected_decision": "KEEP",
+      "user_reason": "It shoudln't be hidden. It was a humorous video",
+      "client_timestamp": "2026-01-14T04:55:57.031Z",
+      "server_timestamp": "2026-01-14T04:55:57.044623+00:00"
+    }
+  ]
+}

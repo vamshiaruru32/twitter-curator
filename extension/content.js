@@ -219,6 +219,9 @@
   }
 
   function showTweet(cellElement, tweetArticle, collapsedElement) {
+    // Get the tweet ID before removing the collapsed element
+    const tweetId = collapsedElement.dataset.tweetId;
+
     // Remove the filtered state from the cell
     cellElement.classList.remove("tcf-filtered");
 
@@ -229,6 +232,11 @@
 
     // Remove the placeholder
     collapsedElement.remove();
+
+    // Add feedback widget to the revealed tweet (if feedback not already sent)
+    if (tweetId && !state.feedbackSent.has(tweetId)) {
+      addFeedbackToVisibleTweet(cellElement, tweetId);
+    }
   }
 
   // ===========================================
@@ -451,8 +459,10 @@
       if (cached.decision === "HIDE") {
         // Always ensure hidden tweets stay hidden (handles Twitter re-renders)
         hideTweet(cellElement, tweetId, cached.reason, cached.confidence);
+      } else {
+        // Add feedback widget to visible cached KEEP tweets
+        addFeedbackToVisibleTweet(cellElement, tweetId);
       }
-      // Skip further processing for cached tweets
       return;
     }
 
