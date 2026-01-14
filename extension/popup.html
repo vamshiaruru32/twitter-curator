@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Twitter Content Filter</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 300px;
+      padding: 16px;
+      background: #fff;
+      color: #0f1419;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #eff3f4;
+    }
+
+    .header-icon {
+      font-size: 24px;
+    }
+
+    .header-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px;
+      background: #f7f9fa;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .status-dot.online {
+      background: #00ba7c;
+    }
+
+    .status-dot.offline {
+      background: #f4212e;
+    }
+
+    .status-text {
+      font-size: 14px;
+    }
+
+    .stats {
+      margin-bottom: 16px;
+    }
+
+    .stats-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #536471;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #eff3f4;
+    }
+
+    .stat-row:last-child {
+      border-bottom: none;
+    }
+
+    .stat-label {
+      font-size: 14px;
+      color: #536471;
+    }
+
+    .stat-value {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .help {
+      font-size: 12px;
+      color: #536471;
+      text-align: center;
+      margin-top: 16px;
+    }
+
+    .help a {
+      color: #1d9bf0;
+      text-decoration: none;
+    }
+
+    .help a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <span class="header-icon">🧹</span>
+    <span class="header-title">Twitter Content Filter</span>
+  </div>
+
+  <div class="status" id="server-status">
+    <span class="status-dot" id="status-dot"></span>
+    <span class="status-text" id="status-text">Checking server...</span>
+  </div>
+
+  <div class="stats">
+    <div class="stats-title">This Session</div>
+    <div class="stat-row">
+      <span class="stat-label">Tweets shown</span>
+      <span class="stat-value" id="tweets-shown">0</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Tweets filtered</span>
+      <span class="stat-value" id="tweets-filtered">0</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Filter rate</span>
+      <span class="stat-value" id="filter-rate">0%</span>
+    </div>
+  </div>
+
+  <div class="help">
+    Server not running? <a href="#" id="help-link">Learn how to start it</a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

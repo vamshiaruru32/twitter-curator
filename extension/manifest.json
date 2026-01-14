@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Twitter Content Filter",
+  "version": "1.0.0",
+  "description": "Filter your Twitter/X feed using AI to remove rage bait, political drama, and negativity",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://twitter.com/*",
+    "https://x.com/*",
+    "http://localhost:5555/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://twitter.com/*", "https://x.com/*"],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Twitter Content Filter"
+  }
+}
