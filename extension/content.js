@@ -26,6 +26,8 @@
     cache: new Map(), // In-memory cache: tweetId -> { decision, reason, confidence, timestamp }
     pending: new Map(), // Tweets awaiting classification: tweetId -> { element, text, images }
     processedIds: new Set(), // IDs we've already processed this session
+    tweetData: new Map(), // Tweet content for feedback: tweetId -> { text, images }
+    feedbackSent: new Set(), // Track tweets that already received feedback
     batchTimeout: null,
     observer: null,
     serverHealthy: false,
@@ -195,12 +197,22 @@
         <span class="tcf-collapsed-reason">Filtered: ${reason}</span>
         <span class="tcf-collapsed-confidence">(${Math.round(confidence * 100)}%)</span>
       </div>
-      <button class="tcf-show-button">Show</button>
+      <div class="tcf-collapsed-actions"></div>
     `;
 
-    collapsed.querySelector(".tcf-show-button").addEventListener("click", () => {
+    // Add feedback buttons and show button
+    const actionsContainer = collapsed.querySelector(".tcf-collapsed-actions");
+    if (!state.feedbackSent.has(tweetId)) {
+      actionsContainer.appendChild(createFeedbackButtons(tweetId, true));
+    }
+
+    const showBtn = document.createElement("button");
+    showBtn.className = "tcf-show-button";
+    showBtn.textContent = "Show";
+    showBtn.addEventListener("click", () => {
       showTweet(cellElement, tweetArticle, collapsed);
     });
+    actionsContainer.appendChild(showBtn);
 
     // Insert the placeholder at the beginning of the cell
     cellElement.insertBefore(collapsed, cellElement.firstChild);
@@ -219,6 +231,191 @@
     collapsedElement.remove();
   }
 
+  // ===========================================
+  // FEEDBACK SYSTEM
+  // ===========================================
+
+  // SVG icons for feedback buttons
+  const ICONS = {
+    thumbsUp: `<svg viewBox="0 0 24 24"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>`,
+    thumbsDown: `<svg viewBox="0 0 24 24"><path d="M22 4h-2c-.55 0-1 .45-1 1v9c0 .55.45 1 1 1h2V4zM2.17 11.12c-.11.25-.17.52-.17.8V13c0 1.1.9 2 2 2h5.5l-.92 4.65c-.05.22-.02.46.08.66.23.45.52.86.88 1.22L10 22l6.41-6.41c.38-.38.59-.89.59-1.42V6.34C17 5.05 15.95 4 14.66 4H6.55c-.7 0-1.36.37-1.72.97l-2.66 6.15z"/></svg>`,
+    feedback: `<svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>`,
+  };
+
+  function createFeedbackButtons(tweetId, isHidden) {
+    const container = document.createElement("div");
+    container.className = "tcf-feedback-buttons";
+    container.dataset.tweetId = tweetId;
+
+    // Thumbs up (agree with decision)
+    const agreeBtn = document.createElement("button");
+    agreeBtn.className = "tcf-feedback-btn tcf-feedback-agree";
+    agreeBtn.title = isHidden ? "Correct, should be hidden" : "Correct, should be visible";
+    agreeBtn.innerHTML = ICONS.thumbsUp;
+
+    // Thumbs down (disagree with decision)
+    const disagreeBtn = document.createElement("button");
+    disagreeBtn.className = "tcf-feedback-btn tcf-feedback-disagree";
+    disagreeBtn.title = isHidden ? "Wrong, should be visible" : "Wrong, should be hidden";
+    disagreeBtn.innerHTML = ICONS.thumbsDown;
+
+    agreeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      handleFeedbackClick(tweetId, true, isHidden);
+      markFeedbackSubmitted(container);
+    });
+
+    disagreeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      showReasonInput(tweetId, isHidden, container);
+    });
+
+    container.appendChild(agreeBtn);
+    container.appendChild(disagreeBtn);
+
+    return container;
+  }
+
+  function showReasonInput(tweetId, isHidden, feedbackContainer) {
+    // Remove any existing popovers
+    document.querySelectorAll(".tcf-reason-popover").forEach((p) => p.remove());
+
+    const popover = document.createElement("div");
+    popover.className = "tcf-reason-popover";
+    popover.innerHTML = `
+      <input type="text" class="tcf-reason-field" placeholder="Why? (optional)" maxlength="200">
+      <button class="tcf-submit-feedback">Submit</button>
+    `;
+
+    const submitBtn = popover.querySelector(".tcf-submit-feedback");
+    const reasonInput = popover.querySelector(".tcf-reason-field");
+
+    submitBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const reason = reasonInput.value.trim() || null;
+      handleFeedbackClick(tweetId, false, isHidden, reason);
+      popover.remove();
+      markFeedbackSubmitted(feedbackContainer);
+    });
+
+    reasonInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitBtn.click();
+      }
+    });
+
+    // Position near the feedback buttons
+    feedbackContainer.style.position = "relative";
+    feedbackContainer.appendChild(popover);
+    reasonInput.focus();
+
+    // Close on outside click
+    setTimeout(() => {
+      const closePopover = (e) => {
+        if (!popover.contains(e.target) && !feedbackContainer.contains(e.target)) {
+          popover.remove();
+          document.removeEventListener("click", closePopover);
+        }
+      };
+      document.addEventListener("click", closePopover);
+    }, 100);
+  }
+
+  function handleFeedbackClick(tweetId, agrees, wasHidden, userReason = null) {
+    if (state.feedbackSent.has(tweetId)) {
+      log(`Feedback already sent for tweet ${tweetId}`);
+      return;
+    }
+
+    const cached = getCachedDecision(tweetId);
+    const tweetData = state.tweetData.get(tweetId) || { text: "", images: [] };
+
+    const originalDecision = wasHidden ? "HIDE" : "KEEP";
+    const correctedDecision = agrees ? originalDecision : wasHidden ? "KEEP" : "HIDE";
+
+    const feedbackPayload = {
+      tweet_id: tweetId,
+      tweet_text: tweetData.text,
+      tweet_images: tweetData.images,
+      original_decision: originalDecision,
+      original_reason: cached?.reason || "unknown",
+      original_confidence: cached?.confidence || 0.5,
+      corrected_decision: correctedDecision,
+      user_reason: userReason,
+      timestamp: new Date().toISOString(),
+    };
+
+    sendFeedback(feedbackPayload);
+    state.feedbackSent.add(tweetId);
+  }
+
+  async function sendFeedback(payload) {
+    try {
+      const response = await fetch(`${CONFIG.SERVER_URL}/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Server responded with ${response.status}`);
+      }
+
+      log(`Feedback sent for tweet ${payload.tweet_id}`);
+    } catch (error) {
+      log("Failed to send feedback:", error);
+    }
+  }
+
+  function markFeedbackSubmitted(container) {
+    container.innerHTML = '<span class="tcf-feedback-submitted">Thanks!</span>';
+  }
+
+  function addFeedbackToVisibleTweet(cellElement, tweetId) {
+    const article = cellElement.querySelector(SELECTORS.tweetArticle);
+    if (!article || article.querySelector(".tcf-visible-feedback")) return;
+
+    // Skip if feedback already sent
+    if (state.feedbackSent.has(tweetId)) return;
+
+    // Make article position relative if not already
+    const computedStyle = window.getComputedStyle(article);
+    if (computedStyle.position === "static") {
+      article.style.position = "relative";
+    }
+
+    const feedbackWidget = document.createElement("div");
+    feedbackWidget.className = "tcf-visible-feedback";
+    feedbackWidget.dataset.tweetId = tweetId;
+
+    const toggleBtn = document.createElement("button");
+    toggleBtn.className = "tcf-feedback-toggle";
+    toggleBtn.title = "Provide feedback";
+    toggleBtn.innerHTML = ICONS.feedback;
+
+    const popover = document.createElement("div");
+    popover.className = "tcf-feedback-popover tcf-hidden-popover";
+    popover.innerHTML = `<span class="tcf-popover-title">Should this be hidden?</span>`;
+    popover.appendChild(createFeedbackButtons(tweetId, false));
+
+    toggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      popover.classList.toggle("tcf-hidden-popover");
+    });
+
+    // Close popover on outside click
+    document.addEventListener("click", (e) => {
+      if (!feedbackWidget.contains(e.target)) {
+        popover.classList.add("tcf-hidden-popover");
+      }
+    });
+
+    feedbackWidget.appendChild(toggleBtn);
+    feedbackWidget.appendChild(popover);
+    article.appendChild(feedbackWidget);
+  }
+
   function applyDecision(tweetId, decision, reason, confidence) {
     // Find the cell element for this tweet
     const allCells = document.querySelectorAll(SELECTORS.cellContainer);
@@ -228,6 +425,9 @@
         unblurTweet(cell);
         if (decision === "HIDE") {
           hideTweet(cell, tweetId, reason, confidence);
+        } else {
+          // Add feedback widget to visible tweets
+          addFeedbackToVisibleTweet(cell, tweetId);
         }
         return;
       }
@@ -265,6 +465,9 @@
     if (!text || text.length < 5) return;
 
     const images = extractImageUrls(tweet);
+
+    // Store tweet data for potential feedback
+    state.tweetData.set(tweetId, { text, images });
 
     log(`New tweet ${tweetId}: "${text.substring(0, 50)}..."${images.length > 0 ? ` (${images.length} images)` : ""}`);
 

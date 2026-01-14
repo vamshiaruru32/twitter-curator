@@ -10,6 +10,9 @@ import base64
 import json
 import re
 import traceback
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Literal
 
 import httpx
@@ -17,7 +20,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from claude_agent_sdk import query, ClaudeAgentOptions, AssistantMessage, TextBlock, ResultMessage
+from claude_agent_sdk import (
+    query,
+    ClaudeAgentOptions,
+    AssistantMessage,
+    TextBlock,
+    ResultMessage,
+)
 
 app = FastAPI(title="Twitter Content Filter API")
 
@@ -52,6 +61,40 @@ class ClassifyResponse(BaseModel):
     results: list[ClassificationResult]
 
 
+class FeedbackRequest(BaseModel):
+    tweet_id: str
+    tweet_text: str
+    tweet_images: list[str] = []
+    original_decision: Literal["KEEP", "HIDE"]
+    original_reason: str
+    original_confidence: float
+    corrected_decision: Literal["KEEP", "HIDE"]
+    user_reason: str | None = None
+    timestamp: str
+
+
+class FeedbackResponse(BaseModel):
+    success: bool
+    message: str
+    feedback_id: str
+
+
+# Feedback storage
+FEEDBACK_FILE = Path(__file__).parent / "feedback.json"
+
+
+def save_feedback(entry: dict) -> None:
+    """Append feedback to JSON file."""
+    data = {"version": 1, "feedbacks": []}
+    if FEEDBACK_FILE.exists():
+        try:
+            data = json.loads(FEEDBACK_FILE.read_text())
+        except json.JSONDecodeError:
+            pass
+    data["feedbacks"].append(entry)
+    FEEDBACK_FILE.write_text(json.dumps(data, indent=2))
+
+
 CLASSIFICATION_PROMPT = """You are a tweet classifier. Classify each tweet below as KEEP or HIDE.
 
 HIDE if the tweet contains:
@@ -64,6 +107,8 @@ HIDE if the tweet contains:
 - Mean-spirited or cruel content
 - Victim mentality or complaining
 - Controversial or divisive content
+- Romance posts that are exclusively about romance in non-fandom contexts (but allow romance discussions in fictional works, books, or fandom)
+- Manosphere content (men's rights, pickup artistry, anti-feminism, toxic masculinity)
 
 KEEP if the tweet contains:
 - Informative or educational content
@@ -114,13 +159,13 @@ async def build_prompt_with_images(tweets: list[Tweet]) -> str:
     prompt_parts = []
 
     for i, tweet in enumerate(tweets):
-        tweet_desc = f'{i+1}. [ID: {tweet.id}]'
+        tweet_desc = f"{i + 1}. [ID: {tweet.id}]"
 
         if tweet.text:
             tweet_desc += f' Text: "{tweet.text[:500]}"'
 
         if tweet.images:
-            tweet_desc += f' (has {len(tweet.images)} image(s))'
+            tweet_desc += f" (has {len(tweet.images)} image(s))"
 
         prompt_parts.append(tweet_desc)
 
@@ -146,8 +191,8 @@ async def create_streaming_input(tweets: list[Tweet]):
                     "source": {
                         "type": "base64",
                         "media_type": media_type,
-                        "data": base64_data
-                    }
+                        "data": base64_data,
+                    },
                 }
                 print(f"[DEBUG] Added image for tweet {tweet.id}")
 
@@ -172,7 +217,7 @@ async def classify_with_claude(tweets: list[Tweet]) -> list[ClassificationResult
                 options=ClaudeAgentOptions(
                     allowed_tools=[],
                     disallowed_tools=["Bash", "Read", "Write", "Edit", "Glob", "Grep"],
-                )
+                ),
             ):
                 if isinstance(message, AssistantMessage):
                     for block in message.content:
@@ -181,7 +226,7 @@ async def classify_with_claude(tweets: list[Tweet]) -> list[ClassificationResult
                 elif isinstance(message, ResultMessage):
                     if message.result:
                         full_response = message.result
-                elif hasattr(message, 'result') and message.result:
+                elif hasattr(message, "result") and message.result:
                     full_response = message.result
         else:
             # Text-only mode (simpler, proven to work)
@@ -192,7 +237,7 @@ async def classify_with_claude(tweets: list[Tweet]) -> list[ClassificationResult
                 options=ClaudeAgentOptions(
                     allowed_tools=[],
                     disallowed_tools=["Bash", "Read", "Write", "Edit", "Glob", "Grep"],
-                )
+                ),
             ):
                 if isinstance(message, AssistantMessage):
                     for block in message.content:
@@ -201,7 +246,7 @@ async def classify_with_claude(tweets: list[Tweet]) -> list[ClassificationResult
                 elif isinstance(message, ResultMessage):
                     if message.result:
                         full_response = message.result
-                elif hasattr(message, 'result') and message.result:
+                elif hasattr(message, "result") and message.result:
                     full_response = message.result
 
     except Exception as e:
@@ -230,7 +275,7 @@ async def classify_text_only(tweets: list[Tweet]) -> list[ClassificationResult]:
         options=ClaudeAgentOptions(
             allowed_tools=[],
             disallowed_tools=["Bash", "Read", "Write", "Edit", "Glob", "Grep"],
-        )
+        ),
     ):
         if isinstance(message, AssistantMessage):
             for block in message.content:
@@ -239,18 +284,20 @@ async def classify_text_only(tweets: list[Tweet]) -> list[ClassificationResult]:
         elif isinstance(message, ResultMessage):
             if message.result:
                 full_response = message.result
-        elif hasattr(message, 'result') and message.result:
+        elif hasattr(message, "result") and message.result:
             full_response = message.result
 
     return parse_classification_response(full_response, tweets)
 
 
-def parse_classification_response(full_response: str, tweets: list[Tweet]) -> list[ClassificationResult]:
+def parse_classification_response(
+    full_response: str, tweets: list[Tweet]
+) -> list[ClassificationResult]:
     """Parse the JSON response from Claude."""
 
     try:
         # Try to extract JSON array from response
-        json_match = re.search(r'\[[\s\S]*?\]', full_response)
+        json_match = re.search(r"\[[\s\S]*?\]", full_response)
         if json_match:
             results_data = json.loads(json_match.group())
         else:
@@ -262,12 +309,14 @@ def parse_classification_response(full_response: str, tweets: list[Tweet]) -> li
             if decision not in ("KEEP", "HIDE"):
                 decision = "KEEP"
 
-            results.append(ClassificationResult(
-                id=str(item.get("id", "")),
-                decision=decision,
-                reason=item.get("reason", "unknown"),
-                confidence=float(item.get("confidence", 0.5))
-            ))
+            results.append(
+                ClassificationResult(
+                    id=str(item.get("id", "")),
+                    decision=decision,
+                    reason=item.get("reason", "unknown"),
+                    confidence=float(item.get("confidence", 0.5)),
+                )
+            )
 
         print(f"[DEBUG] Parsed {len(results)} results")
         return results
@@ -277,10 +326,7 @@ def parse_classification_response(full_response: str, tweets: list[Tweet]) -> li
         print(f"[ERROR] Response was: {full_response}")
         return [
             ClassificationResult(
-                id=t.id,
-                decision="KEEP",
-                reason="parse error",
-                confidence=0.5
+                id=t.id, decision="KEEP", reason="parse error", confidence=0.5
             )
             for t in tweets
         ]
@@ -302,10 +348,7 @@ async def classify_tweets(request: ClassifyRequest):
         return ClassifyResponse(results=[])
 
     if len(request.tweets) > 20:
-        raise HTTPException(
-            status_code=400,
-            detail="Maximum 20 tweets per request"
-        )
+        raise HTTPException(status_code=400, detail="Maximum 20 tweets per request")
 
     try:
         results = await classify_with_claude(request.tweets)
@@ -314,12 +357,42 @@ async def classify_tweets(request: ClassifyRequest):
     except Exception as e:
         print(f"[API ERROR] Classification failed: {e}")
         traceback.print_exc()
-        raise HTTPException(
-            status_code=500,
-            detail=f"Classification failed: {str(e)}"
+        raise HTTPException(status_code=500, detail=f"Classification failed: {str(e)}")
+
+
+@app.post("/feedback", response_model=FeedbackResponse)
+async def submit_feedback(request: FeedbackRequest):
+    """Receive and store user feedback on tweet classifications."""
+    print(f"[API] Received feedback for tweet {request.tweet_id}")
+
+    feedback_id = str(uuid.uuid4())
+
+    entry = {
+        "id": feedback_id,
+        "tweet_id": request.tweet_id,
+        "tweet_text": request.tweet_text,
+        "tweet_images": request.tweet_images,
+        "original_decision": request.original_decision,
+        "original_reason": request.original_reason,
+        "original_confidence": request.original_confidence,
+        "corrected_decision": request.corrected_decision,
+        "user_reason": request.user_reason,
+        "client_timestamp": request.timestamp,
+        "server_timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+    try:
+        save_feedback(entry)
+        print(f"[API] Feedback {feedback_id} saved successfully")
+        return FeedbackResponse(
+            success=True, message="Feedback recorded", feedback_id=feedback_id
         )
+    except Exception as e:
+        print(f"[API ERROR] Failed to save feedback: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to save feedback: {str(e)}")
 
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host="127.0.0.1", port=5555)

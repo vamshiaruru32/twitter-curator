@@ -158,3 +158,268 @@
     opacity: 0.5;
   }
 }
+
+/* ===========================================
+   FEEDBACK BUTTONS
+   =========================================== */
+
+/* Actions container for collapsed tweets */
+.tcf-collapsed-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Feedback button container */
+.tcf-feedback-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+/* Individual feedback button */
+.tcf-feedback-btn {
+  background: transparent;
+  border: 1px solid rgb(207, 217, 222);
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  padding: 0;
+}
+
+.tcf-feedback-btn:hover {
+  background: rgba(29, 155, 240, 0.1);
+  border-color: rgb(29, 155, 240);
+}
+
+.tcf-feedback-btn.tcf-feedback-agree:hover {
+  background: rgba(0, 186, 124, 0.1);
+  border-color: rgb(0, 186, 124);
+}
+
+.tcf-feedback-btn.tcf-feedback-disagree:hover {
+  background: rgba(244, 33, 46, 0.1);
+  border-color: rgb(244, 33, 46);
+}
+
+.tcf-feedback-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.tcf-feedback-btn.tcf-submitted {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+/* Feedback submitted confirmation */
+.tcf-feedback-submitted {
+  color: rgb(0, 186, 124);
+  font-size: 12px;
+}
+
+/* Dark mode for feedback buttons */
+@media (prefers-color-scheme: dark) {
+  .tcf-feedback-btn {
+    border-color: rgb(83, 100, 113);
+    color: rgb(139, 152, 165);
+  }
+}
+
+[data-color-mode="dark"] .tcf-feedback-btn,
+.dark .tcf-feedback-btn {
+  border-color: rgb(83, 100, 113);
+  color: rgb(139, 152, 165);
+}
+
+/* ===========================================
+   VISIBLE TWEET FEEDBACK OVERLAY
+   =========================================== */
+
+.tcf-visible-feedback {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 100;
+}
+
+.tcf-feedback-toggle {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgb(207, 217, 222);
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.2s;
+  padding: 0;
+}
+
+/* Show on tweet hover */
+article[data-testid="tweet"]:hover .tcf-feedback-toggle {
+  opacity: 0.7;
+}
+
+.tcf-feedback-toggle:hover {
+  opacity: 1 !important;
+  background: rgba(29, 155, 240, 0.1);
+  border-color: rgb(29, 155, 240);
+}
+
+.tcf-feedback-toggle svg {
+  width: 14px;
+  height: 14px;
+  fill: rgb(83, 100, 113);
+}
+
+/* Dark mode for toggle */
+@media (prefers-color-scheme: dark) {
+  .tcf-feedback-toggle {
+    background: rgba(32, 35, 39, 0.9);
+    border-color: rgb(83, 100, 113);
+  }
+
+  .tcf-feedback-toggle svg {
+    fill: rgb(139, 152, 165);
+  }
+}
+
+[data-color-mode="dark"] .tcf-feedback-toggle,
+.dark .tcf-feedback-toggle {
+  background: rgba(32, 35, 39, 0.9);
+  border-color: rgb(83, 100, 113);
+}
+
+[data-color-mode="dark"] .tcf-feedback-toggle svg,
+.dark .tcf-feedback-toggle svg {
+  fill: rgb(139, 152, 165);
+}
+
+/* ===========================================
+   FEEDBACK POPOVER
+   =========================================== */
+
+.tcf-feedback-popover {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  background: white;
+  border: 1px solid rgb(207, 217, 222);
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  min-width: 180px;
+  z-index: 101;
+}
+
+.tcf-popover-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: rgb(15, 20, 25);
+}
+
+.tcf-feedback-popover .tcf-feedback-buttons {
+  justify-content: center;
+}
+
+/* Reason input popover */
+.tcf-reason-popover {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 4px;
+  background: white;
+  border: 1px solid rgb(207, 217, 222);
+  border-radius: 8px;
+  padding: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  min-width: 200px;
+  z-index: 102;
+}
+
+.tcf-reason-field {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid rgb(207, 217, 222);
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 8px;
+  box-sizing: border-box;
+}
+
+.tcf-reason-field:focus {
+  outline: none;
+  border-color: rgb(29, 155, 240);
+}
+
+.tcf-submit-feedback {
+  background: rgb(29, 155, 240);
+  color: white;
+  border: none;
+  padding: 6px 16px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+}
+
+.tcf-submit-feedback:hover {
+  background: rgb(26, 140, 216);
+}
+
+/* Dark mode for popovers */
+@media (prefers-color-scheme: dark) {
+  .tcf-feedback-popover,
+  .tcf-reason-popover {
+    background: rgb(32, 35, 39);
+    border-color: rgb(47, 51, 54);
+  }
+
+  .tcf-popover-title {
+    color: rgb(239, 243, 244);
+  }
+
+  .tcf-reason-field {
+    background: rgb(22, 24, 28);
+    border-color: rgb(47, 51, 54);
+    color: rgb(239, 243, 244);
+  }
+}
+
+[data-color-mode="dark"] .tcf-feedback-popover,
+[data-color-mode="dark"] .tcf-reason-popover,
+.dark .tcf-feedback-popover,
+.dark .tcf-reason-popover {
+  background: rgb(32, 35, 39);
+  border-color: rgb(47, 51, 54);
+}
+
+[data-color-mode="dark"] .tcf-popover-title,
+.dark .tcf-popover-title {
+  color: rgb(239, 243, 244);
+}
+
+[data-color-mode="dark"] .tcf-reason-field,
+.dark .tcf-reason-field {
+  background: rgb(22, 24, 28);
+  border-color: rgb(47, 51, 54);
+  color: rgb(239, 243, 244);
+}
+
+/* Hidden utility class */
+.tcf-hidden-popover {
+  display: none;
+}
