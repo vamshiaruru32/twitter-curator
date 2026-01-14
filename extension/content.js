@@ -169,13 +169,24 @@
 
   function hideTweet(cellElement, tweetId, reason, confidence) {
     // Skip if already hidden
-    if (cellElement.classList.contains("tcf-hidden")) {
+    if (cellElement.classList.contains("tcf-filtered")) {
       return;
     }
 
-    cellElement.classList.add("tcf-hidden");
+    // Check if a placeholder already exists inside this cell
+    if (cellElement.querySelector(".tcf-collapsed-tweet")) {
+      return;
+    }
 
-    // Create collapsed placeholder
+    cellElement.classList.add("tcf-filtered");
+
+    // Hide the tweet article inside the cell (not the cell itself)
+    const tweetArticle = cellElement.querySelector(SELECTORS.tweetArticle);
+    if (tweetArticle) {
+      tweetArticle.classList.add("tcf-hidden");
+    }
+
+    // Create collapsed placeholder INSIDE the cell
     const collapsed = document.createElement("div");
     collapsed.className = "tcf-collapsed-tweet";
     collapsed.dataset.tweetId = tweetId;
@@ -188,16 +199,23 @@
     `;
 
     collapsed.querySelector(".tcf-show-button").addEventListener("click", () => {
-      showTweet(cellElement, collapsed);
+      showTweet(cellElement, tweetArticle, collapsed);
     });
 
-    if (cellElement.parentNode) {
-      cellElement.parentNode.insertBefore(collapsed, cellElement);
-    }
+    // Insert the placeholder at the beginning of the cell
+    cellElement.insertBefore(collapsed, cellElement.firstChild);
   }
 
-  function showTweet(cellElement, collapsedElement) {
-    cellElement.classList.remove("tcf-hidden");
+  function showTweet(cellElement, tweetArticle, collapsedElement) {
+    // Remove the filtered state from the cell
+    cellElement.classList.remove("tcf-filtered");
+
+    // Show the tweet article again
+    if (tweetArticle) {
+      tweetArticle.classList.remove("tcf-hidden");
+    }
+
+    // Remove the placeholder
     collapsedElement.remove();
   }
 
@@ -227,19 +245,20 @@
     const tweetId = getTweetId(tweet);
     if (!tweetId) return;
 
-    // Skip if already processed this session
-    if (state.processedIds.has(tweetId)) return;
-    state.processedIds.add(tweetId);
-
-    // Check cache first
+    // Check cache first - apply cached decisions even for re-rendered tweets
     const cached = getCachedDecision(tweetId);
     if (cached) {
-      log(`Cache hit for ${tweetId}: ${cached.decision}`);
       if (cached.decision === "HIDE") {
+        // Always ensure hidden tweets stay hidden (handles Twitter re-renders)
         hideTweet(cellElement, tweetId, cached.reason, cached.confidence);
       }
+      // Skip further processing for cached tweets
       return;
     }
+
+    // Skip if already processing this session (not in cache yet, pending classification)
+    if (state.processedIds.has(tweetId)) return;
+    state.processedIds.add(tweetId);
 
     // Not in cache - blur and add to pending
     const text = extractTweetText(tweet);

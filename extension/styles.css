@@ -100,9 +100,15 @@
   background: rgba(239, 243, 244, 0.1);
 }
 
-/* Hidden original tweet (when collapsed) */
+/* Hidden original tweet article (when collapsed) */
 .tcf-hidden {
   display: none !important;
+}
+
+/* Cell that contains a filtered tweet */
+.tcf-filtered {
+  /* Ensure the cell still takes up appropriate space */
+  min-height: auto !important;
 }
 
 /* ===========================================
@@ -142,6 +148,13 @@
 }
 
 @keyframes tcf-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
 }
